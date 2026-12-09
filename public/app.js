@@ -31,7 +31,7 @@ let userProfile={
   language:'es',
   contrast:false,
   large:false,
-  speak:false,
+  speak:true,
   rhythm:'normal',
   avgTimePerQuestion:0,
   questionTimes:[],
@@ -43,7 +43,8 @@ function saveProfile(){
   userProfile.language=$('language').value;
   userProfile.contrast=$('contrast').checked;
   userProfile.large=$('large').checked;
-  userProfile.speak=$('speak').checked;
+  userProfile.speak=true;
+  $('speak').checked=true;
   document.body.classList.toggle('high',userProfile.contrast);
   document.body.classList.toggle('large',userProfile.large);
   // El documento completo también debe adoptar el contraste/tamaño, no solo body.
@@ -72,7 +73,7 @@ function scheduleRemoteProfileSave(){
 }
 async function loadRemoteProfile(){
   if(!/^[a-zA-Z0-9_-]{3,45}$/.test(profileKey())){$('profileState').textContent='Usa 3–45 letras, números, guiones o _';return}
-  try{const r=await fetch('/api/profiles?id='+encodeURIComponent(profileKey()));const data=await r.json();if(!r.ok)throw Error();profileReady=true;if(data.profile){userProfile={...userProfile,...data.profile};$('language').value=userProfile.language||'es';$('contrast').checked=!!userProfile.contrast;$('large').checked=!!userProfile.large;$('speak').checked=!!userProfile.speak;if(window.triageSetPersonality)window.triageSetPersonality(data.profile.personality,data.profile.persona);else $('persona').value=data.profile.persona||'acompanante';saveProfile();$('profileState').textContent='Perfil recuperado'}else{saveProfile();$('profileState').textContent='Perfil nuevo creado'}}catch{$('profileState').textContent='No se pudo cargar el perfil'}
+  try{const r=await fetch('/api/profiles?id='+encodeURIComponent(profileKey()));const data=await r.json();if(!r.ok)throw Error();profileReady=true;if(data.profile){userProfile={...userProfile,...data.profile};$('language').value=userProfile.language||'es';$('contrast').checked=!!userProfile.contrast;$('large').checked=!!userProfile.large;$('speak').checked=true;if(window.triageSetPersonality)window.triageSetPersonality(data.profile.personality,data.profile.persona);else $('persona').value=data.profile.persona||'acompanante';saveProfile();$('profileState').textContent='Perfil recuperado'}else{saveProfile();$('profileState').textContent='Perfil nuevo creado'}}catch{$('profileState').textContent='No se pudo cargar el perfil'}
 }
 $('loadProfile').onclick=loadRemoteProfile;
 $('profileId').addEventListener('input',()=>{profileReady=false;$('profileState').textContent='Pulsa Cargar perfil'});
@@ -95,7 +96,7 @@ try{
   $('language').value=userProfile.language||'es';
   $('contrast').checked=!!userProfile.contrast;
   $('large').checked=!!userProfile.large;
-  $('speak').checked=!!userProfile.speak;
+  $('speak').checked=true;
 }catch{}
 saveProfile();
 
@@ -184,13 +185,6 @@ function recordCorrection(reason){
   }
 }
 
-$('actEnableVoice').onclick=()=>{
-  $('speak').checked=true;
-  userProfile.speak=true;
-  saveProfile();
-  $('adaptiveBanner').hidden=true;
-  msg('Lectura por voz activada.');
-};
 $('actLargeText').onclick=()=>{
   $('large').checked=true;
   userProfile.large=true;

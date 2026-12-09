@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import {translateUiText} from '../public/i18n-dictionary.js';
+const read=f=>fs.readFile(new URL('../public/'+f,import.meta.url),'utf8');
+test('PC5 V5.4: ajustes compartidos, sin conmutador de voz visible y voz persistente activa',async()=>{
+ const [nav,html,app,css,sw]=await Promise.all(['navigation.js','index.html','app.js','styles.css','sw.js'].map(read));
+ const choice=nav.split('choice.innerHTML=`')[1].split('`;')[0];
+ assert.doesNotMatch(choice,/PASO 1 · PREFERENCIAS|choiceSpeak/);
+ assert.doesNotMatch(nav,/homeSpeak/);
+ assert.match(choice,/aria-controls="startupPreferences"/);
+ assert.doesNotMatch(choice,/choicePrefsPanel|choiceLanguage|choiceContrast|choiceLarge/);
+ assert.match(html,/aria-expanded="false" aria-controls="formPrefsPanel"/);
+ assert.match(html,/id="speak" checked hidden/);
+ assert.doesNotMatch(html,/actEnableVoice/);
+ assert.match(app,/speak:true/);
+ assert.doesNotMatch(app,/checked=!!userProfile.speak/);
+ assert.match(app,/userProfile.speak=true/);
+ assert.match(nav,/setPrefsExpanded\(buttonId,panelId,get\(panelId\).hidden\)/);
+ assert.match(css,/body.high .user-preferences-button/);
+ assert.match(sw,/prefs-v54/);
+ assert.notEqual(translateUiText('Cambiar preferencias de Usuario','qu'),'Cambiar preferencias de Usuario');
+});

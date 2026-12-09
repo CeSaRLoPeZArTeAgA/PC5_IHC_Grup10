@@ -23,16 +23,20 @@ for(const id of ['patientFullName','alias','answer','vuiInput']){
 
 const main=document.querySelector('main');
 const home=document.createElement('section');home.id='welcome';home.className='entry-page';
-home.innerHTML=`<div class="entry-symbol" aria-hidden="true">✚</div><p class="eyebrow">UNI · CC451 · PC4</p><h1>TriageVoz Rural</h1><div class="home-language-box"><div class="home-language-icon" aria-hidden="true"><img src="/icono-idiomas-aq.png" alt="" width="58" height="58" loading="eager" decoding="async"></div><label for="homeLanguage">Seleccione el idioma</label><select id="homeLanguage" aria-label="Seleccione el idioma"><option value="es">Español</option><option value="qu">Quechua</option></select></div><div class="home-accessibility" role="group" aria-label="Opciones de accesibilidad"><label class="home-accessibility-option" for="homeContrast"><input id="homeContrast" type="checkbox"> <span>Alto contraste</span></label><label class="home-accessibility-option" for="homeLarge"><input id="homeLarge" type="checkbox"> <span>Texto grande</span></label><label class="home-accessibility-option" for="homeSpeak"><input id="homeSpeak" type="checkbox"> <span>Leer instrucciones por voz</span></label></div><p class="entry-description">Registra las molestias mediante voz, texto o selección corporal. El profesional de salud revisa el caso.</p><div class="entry-actions"><button id="entryPatient" type="button">Soy paciente</button><button id="entryDoctor" type="button">Personal de salud</button></div><button id="entryReview" type="button" class="entry-review">Revisión de diagnóstico · Consultar mis triajes</button>`;
+const splash=get('startupSplash');
+const preferences=document.createElement('section');preferences.id='startupPreferences';preferences.className='entry-page';preferences.hidden=true;
+preferences.innerHTML=`<h1 tabindex="-1">Idioma y accesibilidad</h1><div class="home-language-box"><div class="home-language-icon" aria-hidden="true"><img src="/icono-idiomas-aq.png" alt="" width="58" height="58" loading="eager" decoding="async"></div><label for="homeLanguage">Seleccione el idioma</label><select id="homeLanguage" aria-label="Seleccione el idioma"><option value="es">Español</option><option value="qu">Quechua</option></select></div><div class="home-accessibility" role="group" aria-label="Opciones de accesibilidad"><label class="home-accessibility-option" for="homeContrast"><input id="homeContrast" type="checkbox"> <span>Alto contraste</span></label><label class="home-accessibility-option" for="homeLarge"><input id="homeLarge" type="checkbox"> <span>Texto grande</span></label></div><button id="startupContinue" type="button" class="primary startup-continue">Continuar →</button>`;
+home.hidden=true;
+home.innerHTML=`<h1 tabindex="-1">TriageVoz Rural</h1><div class="entry-actions"><button id="entryPatient" type="button"><span class="menu-role-art" aria-hidden="true"><img src="/menu-paciente.png" alt="" width="72" height="72" decoding="async"></span><span class="menu-role-label">Soy paciente</span></button><button id="entryDoctor" type="button"><span class="menu-role-art" aria-hidden="true"><img src="/menu-doctora.png" alt="" width="72" height="72" decoding="async"></span><span class="menu-role-label">Personal de salud</span></button></div><button id="entryReview" type="button" class="entry-review"><span class="menu-role-art" aria-hidden="true"><img src="/menu-historia.png" alt="" width="72" height="72" decoding="async"></span><span class="menu-role-label">Revisión de diagnóstico · Consultar mis triajes</span></button><button id="startupEdit" type="button" class="startup-edit user-preferences-button"><svg class="prefs-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m10 2-.7 3-1.8 1-3-.9-2 3.4 2.2 2.1v2.1l-2.2 2.1 2 3.4 3-.9 1.8 1 .7 3h4l.7-3 1.8-1 3 .9 2-3.4-2.2-2.1v-2.1l2.2-2.1-2-3.4-3 .9-1.8-1-.7-3z"/></svg><span>Cambiar preferencias de Usuario</span></button>`;
 const identity=document.createElement('section');identity.id='patientIdentity';identity.className='entry-page';
 identity.innerHTML=`<p class="eyebrow">IDENTIFICACIÓN DEL PACIENTE</p><h1>Antes de comenzar el triaje</h1><p>Ingrese datos del paciente que pasara Triaje</p><form id="patientIdForm" class="identity-form"><label for="patientDni">DNI (8 dígitos)<input id="patientDni" inputmode="numeric" maxlength="8" pattern="[0-9]{8}" autocomplete="off" required placeholder="Ejemplo: 12345678"></label><div class="patient-name-autocomplete"><label for="patientFullName">Nombre completo<input id="patientFullName" maxlength="100" autocomplete="off" required placeholder="Nombres y apellidos" autocapitalize="characters" spellcheck="false" aria-autocomplete="list" aria-controls="patientNameSuggestions" aria-expanded="false"></label><div id="patientNameSuggestions" class="patient-name-suggestions" role="listbox" aria-label="Nombres registrados para este DNI" hidden></div></div><p id="patientIdError" class="form-error" role="alert"></p><button type="submit" class="primary">Continuar al triaje</button></form>`;
 const choice=document.createElement('section');choice.id='patientOptions';choice.className='entry-page';
-choice.innerHTML=`<p class="eyebrow">PASO 1 · PREFERENCIAS</p><h1>¿Cómo deseas comunicarte?</h1><p>Elige el idioma y las ayudas que necesites.</p><div class="choice-settings"><label>Idioma <select id="choiceLanguage"><option value="es">Español</option><option value="qu">Quechua sureño (experimental)</option></select></label><label><input type="checkbox" id="choiceContrast"> Alto contraste</label><label><input type="checkbox" id="choiceLarge"> Texto grande</label><label><input type="checkbox" id="choiceSpeak"> Lectura por voz</label></div><div class="mode-choices"><button id="chooseVoice" type="button"><span class="mode-icon">🎙</span><strong>Asistente de voz</strong><small>Habla y observa la zona del cuerpo en una silueta</small></button><button id="chooseForm" type="button"><span class="mode-icon">👤</span><strong>Formulario táctil</strong><small>Selecciona zonas y responde paso a paso</small></button></div><p class="helper">El modo quechua requiere pruebas de voz; siempre puedes responder por escrito.</p>`;
+choice.innerHTML=`<h1 tabindex="-1">¿Cómo deseas comunicarte?</h1><div class="user-preferences-group"><button type="button" id="choicePrefsToggle" class="user-preferences-button" aria-controls="startupPreferences"><svg class="prefs-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m10 2-.7 3-1.8 1-3-.9-2 3.4 2.2 2.1v2.1l-2.2 2.1 2 3.4 3-.9 1.8 1 .7 3h4l.7-3 1.8-1 3 .9 2-3.4-2.2-2.1v-2.1l2.2-2.1-2-3.4-3 .9-1.8-1-.7-3z"/></svg><span>Cambiar preferencias de Usuario</span></button></div><div class="mode-choices"><button id="chooseVoice" type="button"><span class="mode-icon">🎙</span><strong>Asistente de voz</strong><small>Habla y observa la zona del cuerpo en una silueta</small></button><button id="chooseForm" type="button"><span class="mode-icon">👤</span><strong>Formulario táctil</strong><small>Selecciona zonas y responde paso a paso</small></button></div><p class="helper">El modo quechua requiere pruebas de voz; siempre puedes responder por escrito.</p>`;
 const doctorLogin=document.createElement('section');doctorLogin.id='doctorLogin';doctorLogin.className='entry-page';
 doctorLogin.innerHTML=`<p class="eyebrow">ACCESO DEL PERSONAL DE SALUD</p><h1>Iniciar sesión</h1><p>Selecciona personal que atenderá.</p><form id="doctorLoginForm" class="identity-form" autocomplete="off"><label for="doctorSelect">Profesional de salud<select id="doctorSelect" required><option value="">Cargando profesionales…</option></select></label><label for="doctorPassword">Contraseña<input type="password" id="doctorPassword" required autocomplete="off" placeholder="Contraseña"></label><p id="doctorLoginError" class="form-error" role="alert"></p><button type="submit" class="primary">Ingresar a bandeja de casos</button></form>`;
 const review=document.createElement('section');review.id='caseReview';review.className='entry-page';
 review.innerHTML=`<p class="eyebrow">HISTORIAL DE PRE-TRIAJE</p><h1>Revisión de diagnóstico</h1><p>Ingresa el DNI usado al registrar tus triajes para consultar sus estados y respuestas.</p><form id="reviewForm" class="identity-form"><label for="reviewDni">DNI (8 dígitos)<input id="reviewDni" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" placeholder="Ingres DNI" autocomplete="off" required></label><button type="submit" id="reviewSearch" class="primary">Consultar triajes</button></form><p id="reviewStatus" role="status" aria-live="polite"></p><div id="reviewList" class="review-list" aria-live="polite"></div>`;
-main.prepend(review);main.prepend(doctorLogin);main.prepend(choice);main.prepend(identity);main.prepend(home);
+main.prepend(review);main.prepend(doctorLogin);main.prepend(choice);main.prepend(identity);main.prepend(home);main.prepend(preferences);
 mountPatientNameAutocomplete();
 const back=document.createElement('button');back.id='globalBack';back.type='button';back.className='global-back';back.textContent='← Regresar';main.prepend(back);
 const caseFinish=document.createElement('button');caseFinish.id='caseFinish';caseFinish.type='button';caseFinish.className='case-finish';caseFinish.textContent='Culminar triaje';
@@ -71,12 +75,13 @@ async function cancelarTriaje(){
 }
 
 caseFinish.onclick=()=>{get('restart').click();render('welcome')};
-let page='welcome';
+let page='splash';
+let preferencesReturn='welcome';
 // PC4-VOZ-NATURAL-V44: narración opcional de instrucciones fijas, sin datos clínicos.
 let screenVoice=null,screenVoiceNotice=null;
 function stopScreenVoice(){screenVoice?.abort();screenVoice=null;if(screenVoiceNotice){screenVoiceNotice.remove();screenVoiceNotice=null;}}
 function narrateScreen(){
- stopScreenVoice();if(!get('speak').checked||page==='form'||page==='voice')return;
+ stopScreenVoice();if(!get('speak').checked||['form','voice','splash','preferences'].includes(page))return;
  const texts={welcome:'Registra las molestias mediante voz, texto o selección corporal. El profesional de salud revisa el caso.',identity:'Ingrese datos del paciente que pasara Triaje',options:'Elige el idioma y las ayudas que necesites.', 'doctor-login':'Selecciona personal que atenderá.',doctor:get('doctorDetail')?.hidden===false?'Revisión de diagnóstico':'Bandeja de casos',review:get('reviewDetail')?.hidden===false?'Revisión de diagnóstico':'Ingresa el DNI usado al registrar tus triajes para consultar sus estados y respuestas.'};
  const panels={welcome:home,identity,options:choice,'doctor-login':doctorLogin,doctor:get('doctor'),review};
  const raw=texts[page],panel=panels[page];if(!raw||!panel)return;
@@ -131,12 +136,7 @@ function closeDoctorSession(){
  );
 }
 
-function syncToChoice(){
- get('choiceLanguage').value=get('language').value;
- get('choiceContrast').checked=get('contrast').checked;
- get('choiceLarge').checked=get('large').checked;
- get('choiceSpeak').checked=get('speak').checked;
-}
+
 function render(next){
  stopScreenVoice();
  if(next!=='form')window.triageStopGuidedAudio?.();
@@ -147,33 +147,56 @@ function render(next){
  if(page==='voice'&&next!=='voice')window.triageVoiceStop?.();
  stopScreenVoice();page=next;document.body.dataset.screen=next;
   sincronizarCancelacion(next);
- for(const [el,screen] of [[home,'welcome'],[identity,'identity'],[choice,'options'],[doctorLogin,'doctor-login'],[review,'review']])el.hidden=next!==screen;
- get('globalBack').hidden=next==='welcome'||['identity','options','form','voice'].includes(next);
+ for(const [el,screen] of [[splash,'splash'],[preferences,'preferences'],[home,'welcome'],[identity,'identity'],[choice,'options'],[doctorLogin,'doctor-login'],[review,'review']])el.hidden=next!==screen;
+ get('globalBack').hidden=next==='welcome'||['splash','preferences','identity','options','form','voice'].includes(next);
  get('patient').hidden=!['voice','form'].includes(next);
  get('doctor').hidden=next!=='doctor';
  if(next==='doctor')get('refreshRooms')?.click();
  if(next==='form')document.body.classList.remove('form-hidden');
  if(next==='voice')document.body.classList.add('form-hidden');
- if(next==='options')syncToChoice();
+ if(next==='options')choice.querySelector('h1').focus({preventScroll:true});
+ if(next==='form')setPrefsExpanded('formPrefsToggle','formPrefsPanel',false);
+ if(next==='preferences'){syncHomeAccessibility();get('homeLanguage').value=get('language').value;}
+ if(['preferences','welcome'].includes(next)) (next==='preferences'?preferences:home).querySelector('h1').focus({preventScroll:true});
  if(next==='form'&&['p0','p1','p3','p4','p5'].every(id=>get(id).hidden))get('p0').hidden=false;
  window.scrollTo({top:0,behavior:'instant'});
  if(next==='form')window.triageReadGuidedStep?.();else if(next!=='voice')narrateScreen();
 }
 // PC4: los controles de Inicio comparten el mismo estado con Preferencias y el formulario.
+function setPrefsExpanded(buttonId,panelId,expanded){
+ get(buttonId).setAttribute('aria-expanded',String(expanded));
+ get(panelId).hidden=!expanded;
+}
+for(const [buttonId,panelId] of [['formPrefsToggle','formPrefsPanel']]){
+ get(buttonId).addEventListener('click',()=>{
+  setPrefsExpanded(buttonId,panelId,get(panelId).hidden);
+ });
+}
 function syncHomeAccessibility(){
- for(const [homeId,settingId] of [['homeContrast','contrast'],['homeLarge','large'],['homeSpeak','speak']]){
+ for(const [homeId,settingId] of [['homeContrast','contrast'],['homeLarge','large']]){
   const homeControl=get(homeId),setting=get(settingId);
   if(homeControl&&setting)homeControl.checked=setting.checked;
  }
 }
 window.triageSyncHomeAccessibility=syncHomeAccessibility;
-for(const [homeId,settingId] of [['homeContrast','contrast'],['homeLarge','large'],['homeSpeak','speak']]){
+for(const [homeId,settingId] of [['homeContrast','contrast'],['homeLarge','large']]){
  get(homeId).addEventListener('change',()=>{
   const setting=get(settingId);setting.checked=get(homeId).checked;
   setting.dispatchEvent(new Event('change',{bubbles:true}));
  });
 }
 syncHomeAccessibility();
+function openPreferences(returnPage){
+ preferencesReturn=returnPage;
+ render('preferences');
+}
+get('startupContinue').onclick=()=>{
+ const destination=preferencesReturn;
+ preferencesReturn='welcome';
+ render(destination);
+};
+get('startupEdit').onclick=()=>openPreferences('welcome');
+get('choicePrefsToggle').onclick=()=>openPreferences('options');
 get('entryPatient').onclick=()=>render('identity');
 get('patientIdForm').onsubmit=e=>{
  e.preventDefault();const dni=get('patientDni').value.trim(),nombre=get('patientFullName').value.normalize('NFC').trim().toLocaleUpperCase('es-PE').toLocaleUpperCase('es-PE');get('patientFullName').value=nombre;
@@ -296,9 +319,7 @@ get('reviewForm').onsubmit=async e=>{
 
 get('chooseVoice').onclick=()=>{render('voice');window.triageVoiceEnter?.()};get('chooseForm').onclick=()=>render('form');
 back.onclick=()=>{if(page==='review'&&!historyDetail.hidden){closeHistoryDetail();return;}if(page==='doctor'&&window.triageDoctorDetailIsOpen?.()){window.triageDoctorGoBoard?.();return;}render(['voice','form'].includes(page)?'options':page==='options'?'identity':'welcome')};
-for(const [from,to] of [['choiceLanguage','language'],['choiceContrast','contrast'],['choiceLarge','large'],['choiceSpeak','speak']]){
- get(from).addEventListener('change',()=>{get(to)[from==='choiceLanguage'?'value':'checked']=get(from)[from==='choiceLanguage'?'value':'checked'];get(to).dispatchEvent(new Event('change',{bubbles:true}))});
-}
+
 // Los roles solo se eligen en la bienvenida; no hay atajos de rol en otras vistas.
 window.triageNavigate=render;
 // Tarea 1 (Lec-LAB 11): borrador de respuesta al paciente con personalidad graduable.
@@ -323,4 +344,5 @@ replyDraftButton.onclick=async()=>{
  }catch(e){replyDraftStatus.textContent='No se pudo preparar el borrador: '+e.message}
  finally{replyDraftButton.disabled=false}
 };
-render('welcome');
+render('splash');
+setTimeout(()=>{if(page==='splash')render('preferences');},3000);
