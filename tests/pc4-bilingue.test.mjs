@@ -22,7 +22,8 @@ test('PC4: el selector global sincroniza el idioma en todos los flujos',async()=
  assert.match(i18n,/original\.dispatchEvent\(new Event\('change'/);
  assert.match(i18n,/original\.addEventListener\('change'/);
  assert.match(i18n,/MutationObserver/);
- assert.match(nav,/\['choiceLanguage','language'\]/);
+ assert.match(i18n,/original\.value=home\.value/);
+ assert.match(nav,/openPreferences\('options'\)/);
  assert.match(app,/import\('\.\/i18n\.js'\)/);
  for(const uri of ['/i18n.js','/i18n-dictionary.js'])assert.ok(sw.includes(uri));
 });
