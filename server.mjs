@@ -10,7 +10,7 @@ import {newSession,replyTo,confirmedSession} from './assistant.mjs';
 import {canonicalRegion,anatomyConflict} from './public/voice-anatomy.js';
 import {normalizePersonality,presetKey,matchPreset,buildCaseReplyPrompt,localCaseReply} from './public/personality.js';
 import {listGeminiModels} from './gemini-api.mjs';
-import {transcribeAudio,synthesizeVoice,voiceHttpStatus} from './voice-service.mjs';
+import {transcribeAudio,synthesizeVoice,voiceHttpStatus,kokoroEnabled,staticVoiceTexts} from './voice-service.mjs';
 import {createSqliteStore} from './db/sqlite-store.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 // Claves exclusivamente del servidor; el navegador nunca recibe secretos.
@@ -278,6 +278,7 @@ if(req.method==='POST'&&u.pathname.startsWith('/api/voice/live/')){
  const result=await liveRelay.handle(u.pathname.split('/').at(-1),await read(req));return send(res,result.status,result.body);
 }
 if(req.method==='POST'&&u.pathname==='/api/assistant/transcribe'){const b=await readAudio(req);const result=await transcribeAudio(b);return send(res,voiceHttpStatus(result),result)}
+if(req.method==='GET'&&u.pathname==='/api/assistant/voice-config')return send(res,200,{spanishKokoro:kokoroEnabled(),staticTexts:kokoroEnabled()?staticVoiceTexts('es'):[]});
 if(req.method==='POST'&&u.pathname==='/api/assistant/speak'){const b=await read(req);const result=await synthesizeVoice(b);return send(res,voiceHttpStatus(result),result)}
 if(u.pathname==='/api/profiles'&&req.method==='GET'){
   const id=str(u.searchParams.get('id'),45);

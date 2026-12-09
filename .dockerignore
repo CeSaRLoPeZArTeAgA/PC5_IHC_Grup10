@@ -41,3 +41,10 @@ BASE_COMPARTIDA_PATCH/
 .venv/
 **/__pycache__/
 .respaldo-voz-*/
+
+# PC5 Kokoro: artefactos exclusivamente locales
+.venv*/
+voice-engine/kokoro-models/
+voice-engine/piper-models/
+voice-engine/prueba_*
+voice-engine/benchmark_*

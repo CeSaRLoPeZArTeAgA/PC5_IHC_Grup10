@@ -6,6 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {translateUiText,QUECHUA} from './public/i18n-dictionary.js';
 import {transcribeGemini} from './gemini-api.mjs';
+import {voiceSegments} from './public/voice-segments.js';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const BASE='https://generativelanguage.googleapis.com/v1beta';
 const supported=new Set(['audio/webm','audio/ogg','audio/mp4','audio/wav','audio/x-wav','audio/mpeg','audio/mp3','audio/flac','audio/aac','audio/x-m4a']);
@@ -67,6 +68,29 @@ async function mmsVoice(lang,text,signal){
  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify({lang,text}),signal});
  if(!r.ok)throw Error('MMS HTTP '+r.status);const b=Buffer.from(await r.arrayBuffer());if(!validWav(b))throw Error('WAV inválido');return wavResult(lang,b,lang==='es'?'spanish-mms':'quechua-dedicated');
 }
+// PC5-KOKORO: opt-in, strict female voice; no legacy Spanish recordings or remote fallback.
+export function kokoroEnabled(){return Boolean(process.env.VOICE_ES_KOKORO_URL?.trim());}
+function kokoroPcm(b){
+ if(!validWav(b)||b.readUInt32LE(4)!==b.length-8)throw Error('Kokoro WAV inválido');
+ let fmt=false,pcm=null;
+ for(let off=12;off+8<=b.length;){const n=b.readUInt32LE(off+4),start=off+8,end=start+n;if(end>b.length)throw Error('Kokoro WAV truncado');const tag=b.toString('ascii',off,off+4);
+  if(tag==='fmt '){if(n<16||b.readUInt16LE(start)!==1||b.readUInt16LE(start+2)!==1||b.readUInt32LE(start+4)!==24000||b.readUInt16LE(start+12)!==2||b.readUInt16LE(start+14)!==16)throw Error('Kokoro formato inválido');fmt=true;}
+  if(tag==='data'){if(!n||n%2||pcm)throw Error('Kokoro PCM inválido');pcm=b.subarray(start,end);}
+  off=end+(n%2);
+ }
+ if(!fmt||!pcm)throw Error('Kokoro WAV incompleto');return pcm;
+}
+async function kokoroVoice(text,signal){
+ const url=process.env.VOICE_ES_KOKORO_URL.trim();const parts=text.length<=500?[text]:voiceSegments(text,450);
+ if(parts.some(p=>p.length>500))throw Error('Kokoro texto demasiado largo');
+ const chunks=[];let size=0;
+ for(const part of parts){
+  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',...(process.env.VOICE_ES_KOKORO_TOKEN?{authorization:'Bearer '+process.env.VOICE_ES_KOKORO_TOKEN}:{})},body:JSON.stringify({lang:'es',text:part}),signal,redirect:'error'});
+  if(!r.ok||r.headers.get('x-voice')!=='ef_dora'||!/^audio\/wav(?:;|$)/i.test(r.headers.get('content-type')||''))throw Error('Kokoro respuesta inválida');
+  const pcm=kokoroPcm(Buffer.from(await r.arrayBuffer()));size+=pcm.length;if(size>11999956)throw Error('Kokoro audio demasiado largo');chunks.push(pcm);
+ }
+ return wavResult('es',wavFromPCM(Buffer.concat(chunks).toString('base64'),24000),'kokoro-onnx');
+}
 async function geminiVoice(lang,text,signal){
  const model=process.env.GEMINI_TTS_MODEL||'gemini-2.5-flash-preview-tts';
  const prompt='Read ONLY the text between delimiters verbatim, without translating, additions or commentary. Use a warm, clear, natural conversational voice, moderate pace and natural question intonation. Language: '+(lang==='es'?'Peruvian Spanish':'Southern Quechua (Cusco, quz), not Spanish')+'. Text:\n<<<'+text+'>>>';
@@ -80,9 +104,10 @@ async function raceNeural(tasks,budget){
  const controller=new AbortController();let timer;const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error('VOICE_TTS_TIMEOUT'));},budget);});
  try{return await Promise.race([Promise.any(tasks.map(task=>Promise.resolve().then(()=>task(controller.signal)))),deadline]);}catch(e){return error(e.message==='VOICE_TTS_TIMEOUT'||controller.signal.aborted?'VOICE_TTS_TIMEOUT':'VOICE_TTS_UNAVAILABLE');}finally{clearTimeout(timer);controller.abort();}
 }
-export function staticVoiceTexts(lang){return [...(staticVoice[lang]||[])];}
+export function staticVoiceTexts(lang){return [...(staticVoice[lang]||[]),...(lang==='es'&&kokoroEnabled()?kokoroGeneric:[])];}
 async function synthesizeWithFallback(body,{offline=false,preferred}={}){
  const lang=body.lang,text=String(body.text||'').trim();if(!['es','qu'].includes(lang)||!text||text.length>1500)return error('VOICE_INVALID_TEXT');
+ if(lang==='es'&&kokoroEnabled()){const budget=offline?60000:Math.min(8000,Math.max(1000,Number(process.env.VOICE_TTS_DEADLINE_MS)||8000));return raceNeural([signal=>kokoroVoice(text,signal)],budget);}
  const asset=await readNeuralAsset(lang,text);if(asset)return asset;
  const tasks=[];const hasMms=lang==='qu'?!!process.env.VOICE_QU_TTS_URL:!!(process.env.VOICE_ES_TTS_URL||process.env.VOICE_QU_TTS_URL)&&process.env.VOICE_ES_MMS_FALLBACK!=='0';
  const hasGemini=!!process.env.GEMINI_API_KEY&&(lang==='es'||(!hasMms&&process.env.VOICE_QU_GEMINI_EXPERIMENTAL==='1'));
@@ -102,11 +127,12 @@ fixedSpanish.push(...["Mostrando vista frontal del cuerpo","Mostrando vista post
 const staticVoice={es:new Set(fixedSpanish),qu:new Set([...fixedSpanish.map(t=>translateUiText(t,'qu')).filter(t=>!fixedSpanish.includes(t)), 'Allin p’unchay. TriageVoz Rural kani. ¿Imaynanmi nanasunki?','¿Imaynanmi nanasunki?','¿Hayk’aqmantataq chay nanay qallarin?','¿Pisi, chawpi icha sinchitachu nanasunki?','¿Huk nanaykunapas kachkanchu?'])};
 for(const z of ["Cabeza","Tórax","Abdomen","Espalda alta","Espalda baja (lumbar)","Nuca","Glúteos","Brazo izquierdo","Brazo derecho","Pierna izquierda","Pierna derecha","Otra zona"]){staticVoice.es.add('Seleccionaste '+z);staticVoice.qu.add('Akllarqanki: '+(QUECHUA[z]||'kurpu kiti'));}
 const voiceCache=new Map(), pendingVoice=new Map();let cacheBytes=0;
-export function isStaticVoice(lang,text){return staticVoice[lang]?.has(text)===true;}
+const kokoroGeneric=['Hola, soy TriageVoz Rural.','Buenos días.','Soy TriageVoz Rural.','Te haré unas preguntas cortitas.','Te haré preguntas breves.','Le haré preguntas breves.','Estoy aquí para ayudarte.','Estoy aquí para ayudarle.','Responde con tus palabras, sin apuro.','Responda con sus palabras, sin apuro.','Registrado.','Gracias.','Gracias por contarme.','Entiendo.','Vamos bien.','Ya casi terminamos.'];
+export function isStaticVoice(lang,text){return staticVoice[lang]?.has(text)===true||(lang==='es'&&kokoroEnabled()&&kokoroGeneric.includes(text));}
 export async function synthesizeVoice(body){
  const text=String(body.text||'').trim(),lang=body.lang;
  if(!isStaticVoice(lang,text))return synthesizeWithFallback(body);
- const key=JSON.stringify([lang,text,process.env.VOICE_QU_TTS_URL,process.env.VOICE_QU_GEMINI_EXPERIMENTAL,process.env.GEMINI_TTS_MODEL,process.env.GEMINI_TTS_VOICE,process.env.VOICE_ES_TTS_URL,process.env.VOICE_ES_MMS_FALLBACK]);
+ const key=JSON.stringify([lang,text,process.env.VOICE_QU_TTS_URL,process.env.VOICE_QU_GEMINI_EXPERIMENTAL,process.env.GEMINI_TTS_MODEL,process.env.GEMINI_TTS_VOICE,process.env.VOICE_ES_TTS_URL,process.env.VOICE_ES_MMS_FALLBACK,process.env.VOICE_ES_KOKORO_URL]);
  const old=voiceCache.get(key);if(old){voiceCache.delete(key);voiceCache.set(key,old);return {...old,cacheHit:true};}
  if(pendingVoice.has(key))return pendingVoice.get(key);
  const job=(async()=>{const result=await synthesizeWithFallback(body);if(result.audio&&result.audio.length<=2000000){voiceCache.set(key,result);cacheBytes+=result.audio.length;while(voiceCache.size>128||cacheBytes>32000000){const k=voiceCache.keys().next().value;cacheBytes-=voiceCache.get(k).audio.length;voiceCache.delete(k);}}return {...result,cacheHit:false};})();

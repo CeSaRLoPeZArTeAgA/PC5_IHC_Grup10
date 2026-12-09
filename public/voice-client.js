@@ -1,4 +1,5 @@
 import {startLiveCapture} from './voice-live.js';
+import {voiceSegments} from './voice-segments.js';
 export {liveOrRest} from './voice-live.js';
 // Captura/reproducción solamente: ningún motor lingüístico del navegador.
 export function audioMime(Recorder=globalThis.MediaRecorder){
@@ -14,22 +15,56 @@ export function voiceErrorMessage(e){if(e?.code==='VOICE_STT_UNAVAILABLE'||e?.co
 export function prefetchVoice(text,lang){return voicePost('speak',{text,lang}).catch(()=>null);}
 export function guidedSilenceMs(rhythm){return rhythm==='pausado'?950:650;}
 
-export function playVoice(text,lang,{signal,onPlaying,rate=1}={}){
- return (async()=>{
-  const started=performance.now();const requestSignal=AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(9000)]);let data;try{data=await voicePost('speak',{text,lang},requestSignal)}catch(e){if(!signal?.aborted)console.warn('[voice:tts]',{lang,status:e.status,code:e.code||e.name});throw e;}if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-  if(data.lang!==lang||data.mime!=='audio/wav'||!data.audio)throw Error('Respuesta de voz inválida');
-  // PC4-VOZ-NATURAL-V44: nunca reproducir síntesis robótica o audio de otro idioma.
-  const allowed=['gemini','validated-recording',...(lang==='es'?['neural-static-es','spanish-mms']:['quechua-dedicated','neural-static-qu'])];
-  if(!allowed.includes(data.source)){const e=Error('VOICE_NON_NEURAL');e.code='VOICE_NON_NEURAL';throw e;}
-  console.info('[voice:source]',{lang,source:data.source,cacheHit:!!data.cacheHit});
-  const bytes=Uint8Array.from(atob(data.audio),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:data.mime}));
-  try{await new Promise((resolve,reject)=>{
+// PC5-KOKORO: request one sentence ahead while the preceding WAV is playing.
+let voiceConfigPromise;
+function getVoiceConfig(){
+ if(!voiceConfigPromise)voiceConfigPromise=fetch('/api/assistant/voice-config',{cache:'no-store',signal:AbortSignal.timeout(1500)}).then(r=>{if(!r.ok)throw Error('voice-config');return r.json();}).catch(()=>{voiceConfigPromise=null;return {spanishKokoro:false,staticTexts:[]};});
+ return voiceConfigPromise;
+}
+async function requestVoice(text,lang,signal){
+ const requestSignal=AbortSignal.any([signal,AbortSignal.timeout(9000)]);
+ let data;try{data=await voicePost('speak',{text,lang},requestSignal)}catch(e){if(!signal.aborted)console.warn('[voice:tts]',{lang,status:e.status,code:e.code||e.name});throw e;}
+ if(signal.aborted)throw new DOMException('Aborted','AbortError');
+ if(data.lang!==lang||data.mime!=='audio/wav'||!data.audio)throw Error('Respuesta de voz inválida');
+ const allowed=['gemini','validated-recording',...(lang==='es'?['neural-static-es','spanish-mms','kokoro-onnx']:['quechua-dedicated','neural-static-qu'])];
+ if(!allowed.includes(data.source)){const e=Error('VOICE_NON_NEURAL');e.code='VOICE_NON_NEURAL';throw e;}
+ return data;
+}
+async function playWav(data,lang,signal,rate,onPlaying){
+ const bytes=Uint8Array.from(atob(data.audio),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:data.mime}));
+ try{await new Promise((resolve,reject)=>{
    const a=new Audio(url);a.playbackRate=rate;let settled=false;
-   const finish=err=>{if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);a.pause();a.removeAttribute('src');a.load();err?reject(err):resolve();};
+   const finish=err=>{if(settled)return;settled=true;clearTimeout(timer);signal.removeEventListener('abort',abort);a.pause();a.removeAttribute('src');a.load();err?reject(err):resolve();};
    const abort=()=>finish(new DOMException('Aborted','AbortError'));const timer=setTimeout(()=>finish(Error('Tiempo de reproducción agotado')),120000);
-   a.onplaying=()=>onPlaying?.();a.addEventListener('playing',()=>console.info('[voice:tts-latency]',{lang,source:data.source,cacheHit:!!data.cacheHit,startMs:Math.round(performance.now()-started)}),{once:true});a.onended=()=>finish();a.onerror=()=>finish(Error('Audio no reproducible'));signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)return abort();a.play().catch(finish);
+   a.onplaying=()=>onPlaying?.();a.onended=()=>finish();a.onerror=()=>finish(Error('Audio no reproducible'));signal.addEventListener('abort',abort,{once:true});if(signal.aborted)return abort();a.play().catch(finish);
   });}finally{URL.revokeObjectURL(url);}
- })();
+}
+export async function playVoice(text,lang,{signal,onPlaying,onFirstPlaying,rate=1}={}){
+ const started=performance.now(),controller=new AbortController();const active=AbortSignal.any([controller.signal,...(signal?[signal]:[])]);
+ try{
+  const config=lang==='es'?await getVoiceConfig():{spanishKokoro:false,staticTexts:[]};
+  if(active.aborted)throw new DOMException('Aborted','AbortError');
+  const normalized=String(text||'').trim();
+  const segmented=lang==='es'&&config.spanishKokoro&&!config.staticTexts?.includes(normalized);
+  const parts=segmented&&normalized.length>80?voiceSegments(normalized):[normalized];
+  let first=true,previousEnd=null;
+  // Capture errors immediately, including a prefetch rejected during playback.
+  const request=part=>requestVoice(part,lang,active).then(data=>({data}),error=>({error}));
+  let next=request(parts[0]);
+  for(let i=0;i<parts.length;i++){
+   const result=await next;if(result.error)throw result.error;const data=result.data;
+   if(config.spanishKokoro&&data.source!=='kokoro-onnx'){const e=Error('VOICE_NON_NEURAL');e.code='VOICE_NON_NEURAL';throw e;}
+   console.info('[voice:source]',{lang,source:data.source,cacheHit:!!data.cacheHit,segment:i+1,segments:parts.length});
+   // Launch the next request only once the current WAV actually starts.
+   let requested=false;
+   await playWav(data,lang,active,rate,()=>{
+    if(!requested){requested=true;if(i+1<parts.length)next=request(parts[i+1]);}
+    if(first){first=false;console.info('[voice:tts-latency]',{lang,source:data.source,cacheHit:!!data.cacheHit,startMs:Math.round(performance.now()-started)});onPlaying?.();onFirstPlaying?.();}
+    else if(previousEnd!==null)console.info('[voice:segment-gap]',{lang,segment:i+1,gapMs:Math.round(performance.now()-previousEnd)});
+   });
+   previousEnd=performance.now();
+  }
+ }finally{controller.abort();}
 }
 // Captura con VAD acústico, parada manual y límite de duración; libera pistas siempre.
 export function captureVoice({lang="qu",silenceMs=650,maxMs=45000,onState=()=>{},onBlob,onError}){

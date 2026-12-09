@@ -143,15 +143,15 @@ async function send(value,options={}){
   const regionOnly=options.regionOnly===true,zone=options.region;
   const text=regionOnly?anatomyMessage('selected',zone,lang()):String(value||'').trim();
   if(!text||busy||languageChanging||!session||(regionOnly&&interviewEnded))return;
-  const generation=sessionGeneration;busy=true;stopRecording();syncAnatomy();el('vuiSend').disabled=true;append('patient',text);if(!regionOnly)el('vuiInput').value='';status('Procesando');
-  try{const data=await post('/api/assistant/reply',{session,text:regionOnly?'':text,lang:lang(),...personalityPayload(),provider:lang()==='qu'?'gemini':el('vuiProvider').value,consent:true,...(regionOnly?{regionOnly:true,region:zone}:{}),...(!regionOnly&&lastIndex>=4?{images:window.triagePhotos?.list()||[]}:{})});if(generation!==sessionGeneration)return;renderResult(data);await speak(data.reply,data.lang);if(disableVoiceAfterReply){disableVoice();disableVoiceAfterReply=false}}
+  const generation=sessionGeneration,turnStarted=performance.now();busy=true;stopRecording();syncAnatomy();el('vuiSend').disabled=true;append('patient',text);if(!regionOnly)el('vuiInput').value='';status('Procesando');
+  try{const data=await post('/api/assistant/reply',{session,text:regionOnly?'':text,lang:lang(),...personalityPayload(),provider:lang()==='qu'?'gemini':el('vuiProvider').value,consent:true,...(regionOnly?{regionOnly:true,region:zone}:{}),...(!regionOnly&&lastIndex>=4?{images:window.triagePhotos?.list()||[]}:{})});if(generation!==sessionGeneration)return;renderResult(data);const replyReady=performance.now();await speak(data.reply,data.lang,false,()=>{const now=performance.now();console.info('[voice:turn-latency]',{lang:data.lang,replyMs:Math.round(replyReady-turnStarted),ttsStartMs:Math.round(now-replyReady),typedToAudioMs:Math.round(now-turnStarted),...(Number.isFinite(options.speechEndAt)?{speechEndToAudioMs:Math.round(now-options.speechEndAt),sttMs:options.sttMs,silenceMs:options.silenceMs}: {})});});if(disableVoiceAfterReply){disableVoice();disableVoiceAfterReply=false}}
   catch(e){notice(e.message);status('Error')}
   finally{busy=false;syncAnatomy();el('vuiSend').disabled=!session;if(voiceEnabled&&session)listen()}
 }
-async function speak(text,language=lang(),force=false){
+async function speak(text,language=lang(),force=false,onFirstPlaying){
  if(language!==lang()||(!force&&!voiceEnabled&&!el('speak').checked))return;
  status('Respondiendo por voz');const controller=new AbortController();playing=controller;
- try{await playVoice(text,language,{signal:controller.signal,onPlaying:()=>setAvatarState('speaking'),rate:speechRate()});}
+ try{await playVoice(text,language,{signal:controller.signal,onPlaying:()=>setAvatarState('speaking'),onFirstPlaying,rate:speechRate()});}
  catch{if(!controller.signal.aborted)notice('La lectura por voz no está disponible. Puedes continuar leyendo o repetir.');}
  finally{if(playing===controller)playing=null;setAvatarState('idle');}
 }
@@ -183,15 +183,16 @@ async function listen(){
    if(busy){live.cancel();return;} // Un envío por texto nunca reenvía una grabación anterior.
    if(generation!==voiceRequest||!voiceEnabled||!heard||!parts.length){live.cancel();if(voiceEnabled&&!busy)setTimeout(listen,300);return}
    status('Transcribiendo');busy=true;syncAnatomy();const stoppedAt=performance.now();
+   const speechEndAt=silentSince||null;let sttMs;
    try{
      const blob=new Blob(parts,{type:current.mimeType||'audio/webm'});
      const controller=new AbortController();transcriptionController=controller;const data=await liveOrRest(live,blob,language,controller.signal,transcribeBlob);if(transcriptionController===controller)transcriptionController=null;
      if(generation!==voiceRequest||language!==lang()){busy=false;syncAnatomy();return;}
      if(data.error)throw Error(data.error);
      if(!data.text?.trim())throw Error('No se reconocieron palabras.');
-     console.info('[voice:latency]',{lang:language,transport:data.transport||'rest',silenceMs,afterStopMs:Math.round(performance.now()-stoppedAt)});el('vuiInput').value=data.text;
+     sttMs=Math.round(performance.now()-stoppedAt);console.info('[voice:latency]',{lang:language,transport:data.transport||'rest',silenceMs,afterStopMs:sttMs});el('vuiInput').value=data.text;
    }catch(e){if(generation!==voiceRequest){busy=false;syncAnatomy();return;}disableVoice();notice(voiceErrorMessage(e));status('Puedes escribir');busy=false;syncAnatomy();return}
-   busy=false;send(el('vuiInput').value);
+   busy=false;send(el('vuiInput').value,{speechEndAt,sttMs,silenceMs});
  };
  current.start(100);status('Escuchando');
  function frame(){

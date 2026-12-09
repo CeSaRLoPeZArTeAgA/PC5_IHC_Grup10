@@ -90,3 +90,14 @@ __pycache__/
 .pc4-backup-*/
 .env
 __pycache__/
+
+# PC5: experimentos locales de síntesis
+.venv-kokoro*/
+.venv-piper/
+/voice-engine/kokoro-models/
+/voice-engine/piper-models/
+/voice-engine/prueba_*.py
+/voice-engine/prueba_*.wav
+/voice-engine/pruebas_voz_v2/
+/voice-engine/benchmark_*.py
+/requirements-kokoro-local.txt

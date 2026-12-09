@@ -1,0 +1,12 @@
+FROM python:3.11-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 ONNX_PROVIDER=CPUExecutionProvider KOKORO_HOST=:: PORT=8766
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl espeak-ng libsndfile1 libgomp1 && rm -rf /var/lib/apt/lists/*
+COPY requirements-kokoro.txt ./
+RUN pip install --no-cache-dir -r requirements-kokoro.txt
+RUN mkdir -p voice-engine/kokoro-models && \
+    curl --fail --location --retry 3 --output voice-engine/kokoro-models/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/kokoro-v1.0.onnx && \
+    curl --fail --location --retry 3 --output voice-engine/kokoro-models/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/voices-v1.0.bin
+COPY voice-engine/kokoro_tts.py ./voice-engine/
+EXPOSE 8766
+CMD ["python", "voice-engine/kokoro_tts.py"]

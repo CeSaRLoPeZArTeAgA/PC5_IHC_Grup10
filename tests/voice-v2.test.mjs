@@ -15,7 +15,7 @@ test('V2 caché de pregunta fija deduplica, excluye relatos y no mezcla idiomas'
  const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {pathToFileURL}=await import('node:url');const {createHash}=await import('node:crypto');
  const dir=await mkdtemp(join(tmpdir(),'pc4-tts-test-'));const original=globalThis.fetch,old=process.env.VOICE_QU_TTS_URL;
  try{
-  await mkdir(join(dir,'public'));for(const f of ['voice-service.mjs','gemini-api.mjs','public/i18n-dictionary.js'])await copyFile(new URL('../'+f,import.meta.url),join(dir,f));
+  await mkdir(join(dir,'public'));for(const f of ['voice-service.mjs','gemini-api.mjs','public/i18n-dictionary.js','public/voice-segments.js'])await copyFile(new URL('../'+f,import.meta.url),join(dir,f));
   await writeFile(join(dir,'package.json'),JSON.stringify({type:'module'}));
   const api=await import(pathToFileURL(join(dir,'voice-service.mjs')).href);
   process.env.VOICE_QU_TTS_URL='http://127.0.0.1:8765/speak';let calls=0;
