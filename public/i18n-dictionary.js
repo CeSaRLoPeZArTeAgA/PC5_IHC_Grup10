@@ -1,6 +1,15 @@
 // Glosario PC4: quechua sureño (variante de demostración).
 // SOLO textos de interfaz. Los datos de pacientes, diagnósticos y mensajes originales no se traducen.
 export const QUECHUA = {
+  'Buscar por':'Kaywan maskay',
+  'Código de consulta':'Qillqay yupay',
+  'Consulta tus triajes por DNI o código de consulta.':'DNI yupaywan utaq qillqay yupaywan triajekunaykita maskay.',
+  'Ingresa un DNI o código válido y ambas fechas en orden correcto.':'Allin DNI utaq qillqay yupayta, iskaynin punchawkunatapas qillqay.',
+  'Se encontró el triaje del código indicado.':'Willasqa yupaypa triajen tarikusqa.',
+  'No se encontraron triajes para este código y rango de fechas.':'Kay yupaywan, kay punchawkunapi mana triaje tarikunchu.',
+  'Selecciona solamente DNI o código de consulta.':'DNI utaq qillqay yupayta sapallanta akllay.',
+  'El código de consulta no es válido.':'Qillqay yupayqa mana allinchu.',
+
   // PC4-ANATOMIA-V42
   'Quitar selección':'Akllasqa kitita qichuy',
   'La entrevista ha terminado.':'Triajeqa tukusqañam.',

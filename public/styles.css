@@ -992,3 +992,15 @@ body:not(.high) :is(.mode-choices button,.user-preferences-button,#startupEdit):
 body:not(.high) #welcome :is(.entry-actions button,#entryReview):hover {
   border-color: #006c83!important;
 }
+
+/* PC5 V5.7: acciones en la misma columna y fila; se adaptan a pantallas estrechas. */
+#p1 .pc5-region-actions{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;margin-top:12px;}
+#p1 .pc5-region-actions button{margin:0;min-height:44px;flex:0 1 auto;}
+#caseReview .pc5-review-mode{display:flex;flex-wrap:wrap;gap:8px 16px;border:1px solid #7895a2;border-radius:10px;padding:8px 12px;margin:0 0 12px;min-width:0;}
+#caseReview .pc5-review-mode label{display:flex;align-items:center;gap:6px;margin:0;cursor:pointer;}
+#caseReview .pc5-review-mode input[type=radio]{width:auto;margin:0;padding:0;accent-color:#006c83;}
+#caseReview input:disabled{opacity:.6;cursor:not-allowed;background:#e6ecef;}
+body.high #caseReview .pc5-review-mode{border-color:#ddd;}
+body.high #caseReview .pc5-review-mode input[type=radio]{accent-color:#edb34f;}
+body.high #caseReview input:disabled{background:#333;color:#aaa;}
+@media(max-width:500px){#p1 .pc5-region-actions button{flex:1 1 120px;}}

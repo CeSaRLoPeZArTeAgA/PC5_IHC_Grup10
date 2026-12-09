@@ -220,13 +220,17 @@ return text?{...base,draft:text,generated:true,mode}:fallback;
 async function handler(req,res){const u=new URL(req.url||'/', 'http://localhost');try{
  // PC4-HISTORIAL-RESUMEN-V52: ruta independiente de los controladores históricos.
  if(req.method==='GET'&&u.pathname==='/api/patient/history'){
-  const dni=cleanDni(u.searchParams.get('dni'));
-  if(!validDni(dni))return send(res,422,{error:'El DNI debe tener exactamente 8 dígitos.'});
+  const hasDni=u.searchParams.has('dni'),hasCode=u.searchParams.has('code');
+  if(hasDni===hasCode||u.searchParams.getAll('dni').length>1||u.searchParams.getAll('code').length>1)return send(res,422,{error:'Selecciona solamente DNI o código de consulta.'});
+  const dni=(u.searchParams.get('dni')||'').trim(),code=(u.searchParams.get('code')||'').trim().toUpperCase().replace(/^SALA-/,'');
+  if(hasDni&&!/^[1-9]\d{7}$/.test(dni))return send(res,422,{error:'El DNI debe tener exactamente 8 dígitos.'});
+  if(hasCode&&!/^[A-Z0-9]{8,32}$/.test(code))return send(res,422,{error:'El código de consulta no es válido.'});
   const from=u.searchParams.get('from')||'',to=u.searchParams.get('to')||'';
   // PC4-HISTORIAL-FECHAS-OBLIGATORIAS-V1
   const validDate=v=>(/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v);
   if(!validDate(from)||!validDate(to)||from>to)return send(res,422,{error:'Las fechas Desde y Hasta son obligatorias y deben formar un intervalo válido.'});
-  const found=sqliteStore?sqliteStore.listCasesByDni(dni):cases.filter(c=>c.dni===dni).slice().reverse().map(c=>({code:c.code,dni:c.dni,nombre:c.nombre,region:c.region,motivo:c.answers?.motivo||'',intensidad:c.answers?.intensidad||'',replyAt:c.replies?.at(-1)?.createdAt||null,status:c.status,createdAt:c.createdAt,repliesCount:c.replies?.length||0,attended:!!c.replies?.length}));
+  const summarize=c=>({code:c.code,dni:c.dni,nombre:c.nombre,region:c.region,motivo:c.answers?.motivo||'',intensidad:c.answers?.intensidad||'',replyAt:c.replies?.at(-1)?.createdAt||null,status:c.status,createdAt:c.createdAt,repliesCount:c.replies?.length||0,attended:!!c.replies?.length});
+  const found=hasCode?cases.filter(c=>c.code===code).slice(0,1).map(summarize):sqliteStore?sqliteStore.listCasesByDni(dni):cases.filter(c=>c.dni===dni).slice().reverse().map(summarize);
   const dateKey=v=>{const t=Date.parse(v);return Number.isFinite(t)?new Date(t-5*3600000).toISOString().slice(0,10):'';};
   return send(res,200,found.filter(c=>{const date=dateKey(c.createdAt);return date&&date>=from&&date<=to;}));
  }
@@ -390,4 +394,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  server.listen(port,host,()=>console.log('TriageVoz Rural escuchando en http://'+host+':'+port+' (SQLite: '+pc4DbFile+')'));
  process.once('SIGTERM',()=>{liveRelay.closeAll();server.close(()=>{sqliteStore?.close();process.exit(0)})});
 }
-export {handler,localSummary};
+// Explicit resource shutdown for embedded HTTP servers and tests.
+function closeResources(){liveRelay.closeAll();sqliteStore?.close();}
+export {handler,localSummary,closeResources};

@@ -35,7 +35,7 @@ choice.innerHTML=`<h1 tabindex="-1">¿Cómo deseas comunicarte?</h1><div class="
 const doctorLogin=document.createElement('section');doctorLogin.id='doctorLogin';doctorLogin.className='entry-page';
 doctorLogin.innerHTML=`<p class="eyebrow">ACCESO DEL PERSONAL DE SALUD</p><h1>Iniciar sesión</h1><p>Selecciona personal que atenderá.</p><form id="doctorLoginForm" class="identity-form" autocomplete="off"><label for="doctorSelect">Profesional de salud<select id="doctorSelect" required><option value="">Cargando profesionales…</option></select></label><label for="doctorPassword">Contraseña<input type="password" id="doctorPassword" required autocomplete="off" placeholder="Contraseña"></label><p id="doctorLoginError" class="form-error" role="alert"></p><button type="submit" class="primary">Ingresar a bandeja de casos</button></form>`;
 const review=document.createElement('section');review.id='caseReview';review.className='entry-page';
-review.innerHTML=`<p class="eyebrow">HISTORIAL DE PRE-TRIAJE</p><h1>Revisión de diagnóstico</h1><p>Ingresa el DNI usado al registrar tus triajes para consultar sus estados y respuestas.</p><form id="reviewForm" class="identity-form"><label for="reviewDni">DNI (8 dígitos)<input id="reviewDni" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" placeholder="Ingres DNI" autocomplete="off" required></label><button type="submit" id="reviewSearch" class="primary">Consultar triajes</button></form><p id="reviewStatus" role="status" aria-live="polite"></p><div id="reviewList" class="review-list" aria-live="polite"></div>`;
+review.innerHTML=`<p class="eyebrow">HISTORIAL DE PRE-TRIAJE</p><h1>Revisión de diagnóstico</h1><p>Consulta tus triajes por DNI o código de consulta.</p><form id="reviewForm" class="identity-form"><fieldset class="pc5-review-mode"><legend>Buscar por</legend><label><input type="radio" name="reviewMode" value="dni" checked> DNI</label><label><input type="radio" name="reviewMode" value="code"> Código de consulta</label></fieldset><label for="reviewDni">DNI (8 dígitos)<input id="reviewDni" maxlength="8" inputmode="numeric" pattern="[0-9]{8}" placeholder="Ingres DNI" autocomplete="off" required></label><label for="reviewCode">Código de consulta<input id="reviewCode" maxlength="37" placeholder="SALA-ABC123DEF456" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled></label><button type="submit" id="reviewSearch" class="primary">Consultar triajes</button></form><p id="reviewStatus" role="status" aria-live="polite"></p><div id="reviewList" class="review-list" aria-live="polite"></div>`;
 main.prepend(review);main.prepend(doctorLogin);main.prepend(choice);main.prepend(identity);main.prepend(home);main.prepend(preferences);
 mountPatientNameAutocomplete();
 const back=document.createElement('button');back.id='globalBack';back.type='button';back.className='global-back';back.textContent='← Regresar';main.prepend(back);
@@ -82,7 +82,7 @@ let screenVoice=null,screenVoiceNotice=null;
 function stopScreenVoice(){screenVoice?.abort();screenVoice=null;if(screenVoiceNotice){screenVoiceNotice.remove();screenVoiceNotice=null;}}
 function narrateScreen(){
  stopScreenVoice();if(!get('speak').checked||['form','voice','splash','preferences'].includes(page))return;
- const texts={welcome:'Registra las molestias mediante voz, texto o selección corporal. El profesional de salud revisa el caso.',identity:'Ingrese datos del paciente que pasara Triaje',options:'Elige el idioma y las ayudas que necesites.', 'doctor-login':'Selecciona personal que atenderá.',doctor:get('doctorDetail')?.hidden===false?'Revisión de diagnóstico':'Bandeja de casos',review:get('reviewDetail')?.hidden===false?'Revisión de diagnóstico':'Ingresa el DNI usado al registrar tus triajes para consultar sus estados y respuestas.'};
+ const texts={welcome:'Registra las molestias mediante voz, texto o selección corporal. El profesional de salud revisa el caso.',identity:'Ingrese datos del paciente que pasara Triaje',options:'Elige el idioma y las ayudas que necesites.', 'doctor-login':'Selecciona personal que atenderá.',doctor:get('doctorDetail')?.hidden===false?'Revisión de diagnóstico':'Bandeja de casos',review:get('reviewDetail')?.hidden===false?'Revisión de diagnóstico':'Consulta tus triajes por DNI o código de consulta.'};
  const panels={welcome:home,identity,options:choice,'doctor-login':doctorLogin,doctor:get('doctor'),review};
  const raw=texts[page],panel=panels[page];if(!raw||!panel)return;
  const lang=get('language').value==='qu'?'qu':'es',text=translateUiText(raw,lang);
@@ -258,10 +258,14 @@ for(const [id,label] of [['reviewFrom','Desde'],['reviewTo','Hasta']]){const l=h
 get('reviewSearch').before(historyFilters);
 // PC4-HISTORIAL-FECHAS-OBLIGATORIAS-V1
 function pc4HistoryValidDate(v){return /^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;}
-function pc4HistoryReady(){const dni=get('reviewDni').value.trim(),from=get('reviewFrom').value,to=get('reviewTo').value;return /^[1-9]\d{7}$/.test(dni)&&pc4HistoryValidDate(from)&&pc4HistoryValidDate(to)&&from<=to;}
-function pc4HistorySync(){get('reviewSearch').disabled=!pc4HistoryReady();}
+function reviewCriterion(){return get('reviewForm').elements.reviewMode.value==='code'?'code':'dni';}
+function normalizeReviewCode(value){return value.trim().toUpperCase().replace(/^SALA-/,'');}
+function pc4HistoryReady(){const mode=reviewCriterion(),dni=get('reviewDni').value.trim(),code=normalizeReviewCode(get('reviewCode').value),from=get('reviewFrom').value,to=get('reviewTo').value;return (mode==='dni'?/^[1-9]\d{7}$/.test(dni):/^[A-Z0-9]{8,32}$/.test(code))&&pc4HistoryValidDate(from)&&pc4HistoryValidDate(to)&&from<=to;}
+function pc4HistorySync(){const isDni=reviewCriterion()==='dni';for(const [id,enabled] of [['reviewDni',isDni],['reviewCode',!isDni]]){const field=get(id);field.disabled=!enabled;field.required=enabled;if(!enabled)field.value='';}get('reviewSearch').disabled=!pc4HistoryReady();}
 for(const id of ['reviewFrom','reviewTo'])get(id).required=true;
-for(const id of ['reviewDni','reviewFrom','reviewTo'])get(id).addEventListener('input',()=>{reviewRequestId++;reviewController?.abort();reviewController=null;get('reviewList').replaceChildren();get('reviewStatus').textContent=get('reviewFrom').value&&get('reviewTo').value&&get('reviewFrom').value>get('reviewTo').value?'La fecha inicial no puede ser posterior a la fecha final.':'';pc4HistorySync();});
+function invalidateReviewSearch(){reviewRequestId++;reviewController?.abort();reviewController=null;get('reviewList').replaceChildren();get('reviewStatus').textContent=get('reviewFrom').value&&get('reviewTo').value&&get('reviewFrom').value>get('reviewTo').value?'La fecha inicial no puede ser posterior a la fecha final.':'';pc4HistorySync();}
+for(const id of ['reviewDni','reviewCode','reviewFrom','reviewTo'])get(id).addEventListener('input',invalidateReviewSearch);
+for(const radio of get('reviewForm').querySelectorAll('[name="reviewMode"]'))radio.addEventListener('change',invalidateReviewSearch);
 get('reviewForm').addEventListener('reset',()=>queueMicrotask(pc4HistorySync));
 pc4HistorySync();
 const historyDetail=historyNode('section',undefined,'pc4-history-detail');historyDetail.id='reviewDetail';historyDetail.hidden=true;get('reviewList').after(historyDetail);
@@ -282,10 +286,10 @@ function closeHistoryDetail(){historyDetailSeq++;historyDetail.hidden=true;histo
 
 function historyField(dl,label,value){const dd=historyNode('dd',String(value||'No consignado'),'pc4-history-data');if(label==='Fotos adjuntas')dd.dataset.photoUi='1';dl.append(historyNode('dt',label),dd);}
 // PC4-FOTOS-I18N-V1
-async function openPatientHistory(item,dni,controller,requestId,focus){
+async function openPatientHistory(item,criterion,controller,requestId,focus){
  const detailId=++historyDetailSeq;historyFocus=focus;get('reviewForm').hidden=true;get('reviewList').hidden=true;historyDetail.hidden=false;historyBody.replaceChildren(historyNode('p','Cargando consulta…'));historyReturn.focus();narrateScreen();
  const active=()=>detailId===historyDetailSeq&&requestId===reviewRequestId&&page==='review';
- try{const r=await fetch('/api/cases/by-code?code='+encodeURIComponent(item.code),{signal:controller.signal,cache:'no-store'});const c=await r.json();if(!active())return;if(!r.ok||c.dni!==dni)throw Error('No se pudo recuperar la consulta.');
+ try{const r=await fetch('/api/cases/by-code?code='+encodeURIComponent(item.code),{signal:controller.signal,cache:'no-store'});const c=await r.json();if(!active())return;if(!r.ok||normalizeReviewCode(c.code||'')!==normalizeReviewCode(item.code)||(criterion.dni&&c.dni!==criterion.dni)||(criterion.code&&normalizeReviewCode(c.code||'')!==criterion.code))throw Error('No se pudo recuperar la consulta.');
  const replies=Array.isArray(c.replies)?c.replies:[];const dl=historyNode('dl');
  for(const [label,value] of [['Código de consulta','SALA-'+c.code],['Paciente',c.nombre||c.alias],['DNI',c.dni],['Fecha de triaje',historyDate(c.createdAt)],['Estado',replies.length?'Atendido':'En proceso de respuesta'],['Ubicación del malestar',c.region],['Motivo de consulta',c.answers?.motivo],['Tiempo de evolución',c.answers?.inicio],['Intensidad',c.answers?.intensidad],['Síntomas asociados',c.answers?.adicionales],['Resumen clínico',c.summary],['Fotos adjuntas',c.imageCount?c.imageCount+' foto(s), visibles solo para el personal de salud':'Ninguna']])historyField(dl,label,value);
  historyBody.replaceChildren(historyNode('h2','Detalle de consulta'),dl,historyNode('h3','Respuesta del personal de salud'));
@@ -304,15 +308,15 @@ function patientHistoryTable(list,items,attended,open){
  scroll.append(table);section.append(scroll);list.append(section);
 }
 get('reviewForm').onsubmit=async e=>{
- e.preventDefault();const dni=get('reviewDni').value.trim(),status=get('reviewStatus'),list=get('reviewList');
+ e.preventDefault();const criterion=reviewCriterion()==='dni'?{dni:get('reviewDni').value.trim()}:{code:normalizeReviewCode(get('reviewCode').value)},status=get('reviewStatus'),list=get('reviewList');
  reviewController?.abort();closeHistoryDetail();const controller=new AbortController();reviewController=controller;const requestId=++reviewRequestId;
  list.replaceChildren();const from=get('reviewFrom').value,to=get('reviewTo').value;
- if(!pc4HistoryReady()){status.textContent='Ingresa un DNI válido y ambas fechas en orden correcto.';pc4HistorySync();return;}
+ if(!pc4HistoryReady()){status.textContent='Ingresa un DNI o código válido y ambas fechas en orden correcto.';pc4HistorySync();return;}
  if(from&&to&&from>to){status.textContent='La fecha inicial no puede ser posterior a la fecha final.';return;}
  status.textContent='Consultando triajes registrados…';
- try{const params=new URLSearchParams({dni,from,to});const r=await fetch('/api/patient/history?'+params,{signal:controller.signal,cache:'no-store'});const items=await r.json();if(requestId!==reviewRequestId||page!=='review')return;if(!r.ok)throw Error(items.error||'No se pudo obtener el historial.');
- status.textContent=items.length?'Se encontraron '+items.length+' triaje(s) para el DNI indicado.':'No se encontraron triajes para este DNI.';
- const open=(item,focus)=>openPatientHistory(item,dni,controller,requestId,focus);
+ try{const params=new URLSearchParams({...criterion,from,to});const r=await fetch('/api/patient/history?'+params,{signal:controller.signal,cache:'no-store'});const items=await r.json();if(requestId!==reviewRequestId||page!=='review')return;if(!r.ok)throw Error(items.error||'No se pudo obtener el historial.');
+ status.textContent=criterion.dni?(items.length?'Se encontraron '+items.length+' triaje(s) para el DNI indicado.':'No se encontraron triajes para este DNI.'):(items.length?'Se encontró el triaje del código indicado.':'No se encontraron triajes para este código y rango de fechas.');
+ const open=(item,focus)=>openPatientHistory(item,criterion,controller,requestId,focus);
  patientHistoryTable(list,items.filter(x=>x.attended),true,open);patientHistoryTable(list,items.filter(x=>!x.attended),false,open);
  }catch(err){if(requestId===reviewRequestId&&page==='review'&&err.name!=='AbortError')status.textContent=err.message;}
 };
